@@ -243,10 +243,14 @@ async function main() {
   ensureDir(OUT_PNG);
   ensureDir(OUT_META);
 
-  const all: Metadata[] = [];
-
   const total = 3333;
-  for (let i = 1; i <= total; i++) {
+  const start = Number(process.env.START || 1);
+  const end = Number(process.env.END || total);
+
+  const allPath = path.join(OUT, "_all.json");
+  const all: Metadata[] = fs.existsSync(allPath) ? JSON.parse(fs.readFileSync(allPath, "utf8")) : [];
+
+  for (let i = start; i <= end; i++) {
     const traits = makeTraits(i);
     const svg = renderSvg(i, traits);
 
@@ -255,10 +259,10 @@ async function main() {
     const pngPath = path.join(OUT_PNG, `${fileBase}.png`);
     const metaPath = path.join(OUT_META, `${fileBase}.json`);
 
-    fs.writeFileSync(svgPath, svg, "utf8");
+    if (!fs.existsSync(svgPath)) fs.writeFileSync(svgPath, svg, "utf8");
 
     // SVG -> PNG
-    await sharp(Buffer.from(svg)).png({ quality: 95 }).toFile(pngPath);
+    if (!fs.existsSync(pngPath)) await sharp(Buffer.from(svg)).png({ quality: 95 }).toFile(pngPath);
 
     const meta: Metadata = {
       name: `${COLLECTION.name} #${fileBase}`,
@@ -270,13 +274,15 @@ async function main() {
       })),
     };
 
-    fs.writeFileSync(metaPath, JSON.stringify(meta, null, 2) + "\n", "utf8");
-    all.push(meta);
+    if (!fs.existsSync(metaPath)) fs.writeFileSync(metaPath, JSON.stringify(meta, null, 2) + "\n", "utf8");
+
+    // keep _all.json append-only-ish (avoid duplicates if rerun)
+    if (!all.find((m) => m.name === meta.name)) all.push(meta);
 
     if (i % 100 === 0) console.log(`generated ${i}/${total}`);
   }
 
-  fs.writeFileSync(path.join(OUT, "_all.json"), JSON.stringify(all, null, 2) + "\n", "utf8");
+  fs.writeFileSync(allPath, JSON.stringify(all, null, 2) + "\n", "utf8");
   console.log("done");
 }
 
