@@ -244,8 +244,19 @@ async function main() {
   ensureDir(OUT_META);
 
   const total = 3333;
-  const start = Number(process.env.START || 1);
-  const end = Number(process.env.END || total);
+
+  const args = new Map<string, string>();
+  for (let i = 2; i < process.argv.length; i++) {
+    const a = process.argv[i]!;
+    const next = process.argv[i + 1];
+    if (a.startsWith("--") && next && !next.startsWith("--")) {
+      args.set(a.slice(2), next);
+      i++;
+    }
+  }
+
+  const start = Number(args.get("start") || process.env.START || 1);
+  const end = Number(args.get("end") || process.env.END || total);
 
   const allPath = path.join(OUT, "_all.json");
   const all: Metadata[] = fs.existsSync(allPath) ? JSON.parse(fs.readFileSync(allPath, "utf8")) : [];
